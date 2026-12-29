@@ -2,18 +2,13 @@
 
 Read English subtitles while French audio plays in Teams, Zoom or another Windows app. The movable panel stays above your meeting and works with headphones. It translates locally using faster-whisper. No account, API key or paid service is required for translation.
 
-**[▶ Watch short phrases with sound](https://omarh-creator.github.io/windows-live-captions-fr-en/)** · [Compare continuous speech](https://omarh-creator.github.io/windows-live-captions-fr-en/continuous.html) · [Download MP4](https://raw.githubusercontent.com/OmarH-creator/windows-live-captions-fr-en/main/docs/short-phrases.mp4)
+**[▶ Watch the staff meeting with sound](https://omarh-creator.github.io/windows-live-captions-fr-en/?v=meeting)** · [Download MP4](https://omarh-creator.github.io/windows-live-captions-fr-en/meeting.mp4)
 
-[![Watch Julien speaking French with English captions appearing below the interview.](docs/short-preview.jpg)](https://omarh-creator.github.io/windows-live-captions-fr-en/)
+[![A speaker at a Paris staff meeting with the Windows live caption panel over the video.](docs/meeting.jpg)](https://omarh-creator.github.io/windows-live-captions-fr-en/?v=meeting)
 
-The same app translated two samples from Julien's interview at normal speed. We added two pauses of about one second between the three short clips before playback. The continuous example keeps the original pacing.
+The speaker is addressing a staff meeting in French. The original video has no subtitles. The app captured the audio from the Windows player and translated it live. We overlaid the recorded panel on the same continuous clip at normal speed, keeping every caption and its original timing.
 
-| Sample | First English text | All caption times |
-| --- | ---: | --- |
-| [Short phrases](https://omarh-creator.github.io/windows-live-captions-fr-en/) | 3.60 s | 3.60, 7.60, 11.44 s |
-| [Continuous speech](https://omarh-creator.github.io/windows-live-captions-fr-en/continuous.html) | 8.48 s | 8.48, 13.80, 14.64 s |
-
-Each short caption appeared about two seconds after its phrase ended. Both runs used Windows app audio and Whisper Large-v3 on an RTX 3080 Ti laptop. Times start with playback after model loading. The captions are unedited. Your results will vary with speech and hardware.
+The first English text appeared **4.2 seconds** into playback with Whisper Large-v3 already loaded on an RTX 3080 Ti laptop. The app waits for a pause or a phrase boundary. Timing and accuracy vary with speech and hardware.
 
 **The Whisper model is not in this repository.** Download it once or point the app at a local copy. Python packages and model files require internet for initial setup. The panel itself loads only local files.
 
@@ -95,7 +90,9 @@ The Qt panel in `panel.py` displays output from `engine.py`. The engine processe
 
 ## License and credits
 
-The demo videos and previews adapt [Interview de Julien, doctorant. Projet Wikipédia en classe](https://commons.wikimedia.org/wiki/File:Interview_de_Julien,_doctorant._Projet_Wikip%C3%A9dia_en_classe.webm) by Vincent Pastorelli. The excerpts retain the original speech and French subtitles, with our English panel and timer added. The short version also includes two added pauses. The videos and previews are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+The meeting video and preview adapt [Réunion de rentrée - Allocution de M. Peillon - Personnels d’encadrement de l’académie de Paris](https://commons.wikimedia.org/wiki/File:R%C3%A9union_de_rentr%C3%A9e_-_Allocution_de_M._Peillon_-_Personnels_d%27encadrement_de_l%27acad%C3%A9mie_de_Paris.webm) by Académie de Paris - Education - France under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). We selected a continuous excerpt, raised the audio level, overlaid the app panel and held the last frame so the final caption stays readable.
+
+The earlier interview videos and previews adapt [Interview de Julien, doctorant. Projet Wikipédia en classe](https://commons.wikimedia.org/wiki/File:Interview_de_Julien,_doctorant._Projet_Wikip%C3%A9dia_en_classe.webm) by Vincent Pastorelli. The excerpts retain the original speech and French subtitles, with our English panel and timer added. The short version also includes two added pauses. The videos and previews are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 The code in this repository is available under the [MIT License](LICENSE). You may use, modify and redistribute it, including commercially, with the license notice. Dependencies and separately downloaded model files retain their own licenses.
 
