@@ -1,16 +1,27 @@
 import os
+import struct
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
-from engine import REQUIRED, CaptionJobs, Utterances, model_path, preview_text
+from engine import FRAME, REQUIRED, CaptionJobs, Utterances, model_path, preview_text
 from get_model import FILES
 
 
 class Detector:
     def is_speech(self, frame, rate):
         return frame == b"v"
+
+
+def pcm(amplitude):
+    return struct.pack("<hh", amplitude, -amplitude) * (FRAME // 2)
+
+
+class PcmDetector:
+    def is_speech(self, frame, rate):
+        # Keep nonzero pauses voiced so only relative power can end the phrase.
+        return any(frame)
 
 
 class Tests(unittest.TestCase):
@@ -46,6 +57,33 @@ class Tests(unittest.TestCase):
         for _ in range(499):
             self.assertIsNone(stream.push(voice))
         self.assertEqual(stream.push(voice), voice * 500)
+
+    def assert_phrase(self, stream, frames):
+        for frame in frames[:-1]:
+            self.assertIsNone(stream.push(frame))
+        self.assertEqual(stream.push(frames[-1]), b"".join(frames))
+
+    def test_pause_boundaries_scale_with_volume(self):
+        for amplitude in (400, 20000):
+            with self.subTest(amplitude=amplitude):
+                stream = Utterances(PcmDetector(), previews=True)
+                voice, pause = pcm(amplitude), pcm(amplitude // 20)
+                self.assert_phrase(
+                    stream, [voice] * 310 + [pause] * 5 + [voice] * 20 + [pause] * 6
+                )
+
+    def test_soft_speaker_starts_with_fresh_power_history(self):
+        stream = Utterances(PcmDetector(), previews=True)
+        self.assert_phrase(stream, [pcm(24000)] * 320 + [pcm(500)] * 6)
+        # With a silent lead-in, the first voiced frame cannot overwrite stale power.
+        self.assert_phrase(stream, [pcm(0)] + [pcm(40)] * 320 + [pcm(1)] * 6)
+
+    def test_first_voiced_frame_after_cut_appears_once(self):
+        stream = Utterances(PcmDetector(), previews=True)
+        voice, pause = pcm(4000), pcm(100)
+        self.assert_phrase(stream, [voice] * 320 + [pause] * 6)
+        first = pcm(7000)
+        self.assert_phrase(stream, [first] + [voice] * 319 + [pause] * 6)
 
     def test_drafts_leave_the_full_phrase_intact(self):
         stream = Utterances(Detector())
