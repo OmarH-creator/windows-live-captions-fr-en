@@ -1,0 +1,87 @@
+# French → English live captions for Windows
+
+Read English subtitles while French audio plays in Teams, Zoom or another Windows app. The movable panel stays above your meeting and works with headphones. It translates locally using faster-whisper. No account, API key or paid service is required for translation.
+
+**The Whisper model is not in this repository.** Download it once or point the app at a local copy. Python packages and model files require internet for initial setup. The panel itself loads only local files.
+
+## Quick start
+
+Use Windows 11 x64 and 64-bit Python 3.12 with the Python launcher. Open PowerShell in the folder where you want the project. If you downloaded a ZIP, extract it, open that folder and skip the first two commands.
+
+```powershell
+git clone https://github.com/OmarH-creator/windows-live-captions-fr-en.git
+Set-Location windows-live-captions-fr-en
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe get_model.py
+.\start.cmd
+```
+
+The download script gets about 3.1 GB from [Systran/faster-whisper-large-v3](https://huggingface.co/Systran/faster-whisper-large-v3/tree/edaa852ec7e145841d8ffdb056a99866b5f0a478) into `models\large-v3`. Run it again if interrupted. For later sessions, double-click **start.cmd**.
+
+## Use your own local model
+
+Skip the download step if you already have a multilingual **CTranslate2** copy of Whisper Large-v3. Point to the directory that directly contains the files below. A PyTorch checkpoint or a whisper.cpp file will not work.
+
+```text
+models/large-v3/
+  config.json
+  model.bin
+  preprocessor_config.json
+  tokenizer.json
+  vocabulary.json
+```
+
+You can keep this folder completely outside the checkout. In PowerShell, replace the example path and launch from that same window.
+
+```powershell
+$env:CAPTION_MODEL = 'D:\Models\large-v3'
+.\start.cmd
+```
+
+## During a call
+
+1. Choose the **playback device** used by the meeting, such as your Bluetooth headphones. The first device is normally the Windows default. Leave the meeting audio playing.
+2. Press **Start**. Wait for **Listening** and check that the level meter moves during speech. The first caption appears after the translator has heard a phrase.
+3. Drag the title bar or resize the window. **Pin** keeps it on top. **Compact** hides the source row. Use **Controls** to bring it back. **A−** and **A+** adjust the text size.
+4. Press **Stop** before changing sources. **Refresh** reloads outputs. **Clear** removes the visible history.
+
+The app captures digital playback, including other sounds routed to that output. It does not open a microphone input or save recordings or transcripts. Audio and up to 60 caption blocks are held in memory. Window position and font size are saved locally. Anyone who can see your shared desktop may see captions.
+
+## Optional capture of a single app
+
+Device capture works without compiling anything. For a specific application or all desktop audio across devices, install Visual Studio 2022 Build Tools with Desktop development with C++ and a Windows 11 SDK (22621 or newer). In an **x64 Native Tools Command Prompt** in the repository folder, run:
+
+```bat
+build_audio.cmd
+```
+
+Launch the panel again or click **Refresh**. Select **App ·** followed by the meeting window title. The helper captures the selected process and its children, which can include several tabs or windows. If an app plays sound from an unrelated process, choose its playback device instead. The compiled helper stays local.
+
+## Performance and troubleshooting
+
+- **Silence or no text** — Check the meeting app’s own output selection. If you reconnect headphones, stop, refresh and select the new output. Try a device directly if process capture is silent.
+- **CUDA library error or low VRAM** — Try CPU mode below. For GPU acceleration, install a compatible NVIDIA driver, CUDA 12 cuBLAS and cuDNN 9 for CUDA 12. Make their DLLs available on PATH. See [faster-whisper GPU requirements](https://github.com/SYSTRAN/faster-whisper#gpu).
+- **Lag or incomplete sentences** — The app listens for pauses, splitting continuous speech at six seconds. It can skip queued speech if inference falls behind. CPU mode may be slow. Overlap, noise, names and jargon can cause missed or incorrect translations.
+- **Model incomplete** — Confirm the five filenames above and check CAPTION_MODEL. Remove that variable to use the default folder.
+
+```powershell
+$env:CAPTION_DEVICE = 'cpu'
+.\start.cmd
+```
+
+The other device choices are `auto` (default) and `cuda`. PowerShell environment changes apply to launches from the current shell.
+
+## Development
+
+The Qt panel in `panel.py` displays output from `engine.py`. The engine processes 20 ms frames with WebRTC voice activity detection, then translates each phrase using French input and English output. The optional Windows helper in `audio.cpp` streams 16 kHz mono PCM. Run the unit tests without a model:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest -v
+```
+
+## License and credits
+
+The code in this repository is available under the [MIT License](LICENSE). You may use, modify and redistribute it, including commercially, with the license notice. Dependencies and separately downloaded model files retain their own licenses.
+
+The original local prototype used [Tuhin-thinks/live-translate](https://github.com/Tuhin-thinks/live-translate). This release uses a separate implementation and does not redistribute that project’s source. It uses [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [CTranslate2](https://github.com/OpenNMT/CTranslate2), [Whisper](https://github.com/openai/whisper), [SoundCard](https://github.com/bastibe/SoundCard), [WebRTC VAD wheels](https://github.com/daanzu/py-webrtcvad-wheels), NumPy and [PySide6](https://doc.qt.io/qtforpython-6/).
