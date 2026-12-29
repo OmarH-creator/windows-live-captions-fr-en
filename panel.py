@@ -94,6 +94,7 @@ class Panel(QWidget):
         self.start.setObjectName("start")
         self.list_apps()
         self.view = QPlainTextEdit()
+        self.has_draft = False
         self.view.setReadOnly(True)
         self.view.setMaximumBlockCount(60)
         self.view.setPlaceholderText("Choose an audio source and press Start.")
@@ -111,7 +112,7 @@ class Panel(QWidget):
         foot.addWidget(self.state, 1)
         button(foot, "A−", lambda: self.resize_text(-2), "Smaller captions")
         button(foot, "A+", lambda: self.resize_text(2), "Larger captions")
-        button(foot, "Clear", self.view.clear, "Clear caption history")
+        button(foot, "Clear", self.clear_history, "Clear caption history")
         self.pin = button(foot, "Pin", self.pinned, "Keep above other windows")
         self.pin.setCheckable(True)
         self.pin.setChecked(True)
@@ -177,8 +178,9 @@ class Panel(QWidget):
         self.source.setEnabled(False)
         self.refresh.setEnabled(False)
         self.start.setText("Stop")
-        self.view.clear()
+        self.clear_history()
         self.view.setPlaceholderText("English captions will appear here.")
+        self.worker.preview_ready.connect(self.preview)
         self.worker.text_ready.connect(self.caption)
         self.worker.level.connect(self.meter.setValue)
         self.worker.status.connect(self.status)
@@ -186,8 +188,29 @@ class Panel(QWidget):
         self.worker.finished.connect(self.finished)
         self.worker.start()
 
+    def clear_history(self):
+        self.has_draft = False
+        self.view.clear()
+
+    def preview(self, text):
+        self.caption(text.rstrip(" ,.…!?;:") + "…")
+        self.has_draft = True
+
     def caption(self, text):
-        self.view.appendPlainText(text)
+        # A partial translation owns just the last paragraph, even if it wraps.
+        text = " ".join(text.splitlines()).strip()
+        if self.has_draft:
+            cursor = self.view.textCursor()
+            cursor.movePosition(QTextCursor.End)
+            cursor.movePosition(QTextCursor.StartOfBlock, QTextCursor.KeepAnchor)
+            if text:
+                cursor.insertText(text)
+            else:
+                cursor.removeSelectedText()
+                cursor.deletePreviousChar()
+            self.has_draft = False
+        elif text:
+            self.view.appendPlainText(text)
         self.view.moveCursor(QTextCursor.End)
         self.view.ensureCursorVisible()
 
@@ -200,11 +223,15 @@ class Panel(QWidget):
             self.state.setText("Listening  ·  Mic off")
 
     def failure(self, msg):
+        if self.has_draft:
+            self.caption("")
         self.failed = True
         self.state.setText("Audio stopped")
         self.view.appendPlainText(msg)
 
     def finished(self):
+        if self.has_draft:
+            self.caption("")
         self.worker.deleteLater()
         self.worker = None
         self.start.setText("Start")

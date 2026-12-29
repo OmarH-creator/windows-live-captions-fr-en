@@ -1,9 +1,9 @@
 """Local speech translation. Audio never goes through the microphone."""
 
 import os
-import queue
 import subprocess
 import threading
+import time
 import warnings
 from collections import deque
 from pathlib import Path
@@ -50,13 +50,13 @@ def load_translator():
     )
 
 
-def translate(model, pcm):
+def translate(model, pcm, *, draft=False):
     samples = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
     parts, _ = model.transcribe(
         samples,
         task="translate",
         language="fr",
-        beam_size=3,
+        beam_size=1 if draft else 3,
         temperature=0.0,
         without_timestamps=True,
         condition_on_previous_text=False,
@@ -95,6 +95,42 @@ class Utterances:
         self.voiced = self.silence = 0
         return payload
 
+    def preview(self):
+        """Snapshot the growing phrase, leaving the full audio for the final pass."""
+        n = len(self.audio)
+        if 40 <= n <= 240 and n % 40 == 0 and self.voiced >= 20 and not self.silence:
+            return b"".join(self.audio)
+        return None
+
+
+class CaptionJobs:
+    """One producer, one decoder. Keep only the newest pending draft."""
+
+    def __init__(self):
+        self.ready = threading.Condition()
+        self.finals = deque(maxlen=3)
+        self.draft = None
+
+    def put(self, audio, *, draft=False):
+        with self.ready:
+            dropped = False
+            if draft:
+                self.draft = audio
+            else:
+                self.draft = None
+                dropped = len(self.finals) == self.finals.maxlen
+                self.finals.append(audio)
+            self.ready.notify()
+            return dropped
+
+    def get(self, timeout=0.1):
+        with self.ready:
+            self.ready.wait_for(lambda: self.finals or self.draft, timeout)
+            if self.finals:
+                return self.finals.popleft(), False
+            draft, self.draft = self.draft, None
+            return draft, True
+
 
 def outputs():
     # SoundCard initializes COM on import. Keep it off Qt's main thread.
@@ -132,6 +168,7 @@ def device_frames(identifier, stop):
 
 class Reader(QThread):
     level = Signal(int)
+    preview_ready = Signal(str)
     text_ready = Signal(str)
     error = Signal(str)
     status = Signal(str)
@@ -142,7 +179,8 @@ class Reader(QThread):
         self.cancel = threading.Event()
         self.child = None
         self.failure = None
-        self.jobs = queue.Queue(maxsize=3)
+        self.jobs = CaptionJobs()
+        self.previews = False
 
     def stop(self):
         self.cancel.set()
@@ -175,16 +213,8 @@ class Reader(QThread):
                 self.child = None
 
     def enqueue(self, clip):
-        if clip:
-            try:
-                self.jobs.put_nowait(clip)
-            except queue.Full:
-                try:
-                    self.jobs.get_nowait()
-                except queue.Empty:
-                    pass
-                self.status.emit("Falling behind")
-                self.jobs.put_nowait(clip)
+        if clip and self.jobs.put(clip):
+            self.status.emit("Falling behind")
 
     def capture(self):
         splitter = Utterances()
@@ -201,7 +231,13 @@ class Reader(QThread):
                 if n % 5 == 0:
                     peak = np.max(np.abs(np.frombuffer(packet, "<i2").astype(np.int32)))
                     self.level.emit(min(100, int(peak / 80)))
-                self.enqueue(splitter.push(packet))
+                clip = splitter.push(packet)
+                if clip:
+                    self.enqueue(clip)
+                elif self.previews:
+                    draft = splitter.preview()
+                    if draft:
+                        self.jobs.put(draft, draft=True)
         except Exception as exc:  # noqa: BLE001 - surface backend failures in the panel
             if not self.cancel.is_set():
                 self.failure = str(exc) or type(exc).__name__
@@ -216,18 +252,42 @@ class Reader(QThread):
             model = load_translator()
             if self.cancel.is_set():
                 return
+            self.previews = (
+                os.getenv(
+                    "CAPTION_PREVIEWS", "1" if model.model.device == "cuda" else "0"
+                )
+                == "1"
+            )
+            if self.previews and model.model.device == "cuda":
+                # Pay the one-time CUDA initialization cost before listening.
+                translate(model, bytes(2 * RATE), draft=True)
+                if self.cancel.is_set():
+                    return
             task = threading.Thread(target=self.capture, daemon=True)
             task.start()
             self.status.emit("Listening")
-            while not self.cancel.is_set() and (
-                task.is_alive() or not self.jobs.empty()
-            ):
-                try:
-                    clip = self.jobs.get(timeout=0.1)
-                except queue.Empty:
+            resume_drafts = 0
+            while not self.cancel.is_set():
+                capturing = task.is_alive()
+                clip, draft = self.jobs.get()
+                if clip is None:
+                    if not capturing:
+                        break
                     continue
-                caption = translate(model, clip)
-                if caption and not self.cancel.is_set():
+                start = time.monotonic()
+                if draft and start < resume_drafts:
+                    continue
+                caption = translate(model, clip, draft=draft)
+                if self.cancel.is_set():
+                    break
+                if draft:
+                    if caption:
+                        self.preview_ready.emit(caption)
+                    # Give the final translation priority on a busy GPU.
+                    if time.monotonic() - start >= 1:
+                        resume_drafts = time.monotonic() + 4
+                else:
+                    # An empty result also clears a provisional caption.
                     self.text_ready.emit(caption)
                     self.status.emit("Listening")
             if self.failure:

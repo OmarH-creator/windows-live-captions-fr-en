@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from engine import REQUIRED, Utterances, model_path
+from engine import REQUIRED, CaptionJobs, Utterances, model_path
 from get_model import FILES
 
 
@@ -30,6 +30,43 @@ class Tests(unittest.TestCase):
 
     def test_long_speech(self):
         self.assertEqual(self.cut("v" * 600), [b"v" * 300] * 2)
+
+    def test_drafts_leave_the_full_phrase_intact(self):
+        stream = Utterances(Detector())
+        drafts = []
+        for _ in range(300):
+            final = stream.push(b"v")
+            if preview := stream.preview():
+                drafts.append(len(preview))
+        self.assertEqual(drafts, [40, 80, 120, 160, 200, 240])
+        self.assertEqual(final, b"v" * 300)
+        self.assertIsNone(stream.preview())
+
+    def test_no_drafts_during_silence_or_short_noise(self):
+        stream = Utterances(Detector())
+        for frame in "s" * 100 + "v" * 12 + "s" * 100:
+            stream.push(frame.encode())
+            self.assertIsNone(stream.preview())
+
+    def test_final_supersedes_drafts(self):
+        jobs = CaptionJobs()
+        jobs.put(b"one", draft=True)
+        jobs.put(b"one two", draft=True)
+        self.assertEqual(jobs.get(0), (b"one two", True))
+        jobs.put(b"old", draft=True)
+        jobs.put(b"done")
+        jobs.put(b"next", draft=True)
+        self.assertEqual(jobs.get(0), (b"done", False))
+        self.assertEqual(jobs.get(0), (b"next", True))
+        self.assertIsNone(jobs.get(0)[0])
+
+    def test_drafts_never_displace_finals(self):
+        jobs = CaptionJobs()
+        for i in range(3):
+            self.assertFalse(jobs.put(bytes([i])))
+        for i in range(20):
+            self.assertFalse(jobs.put(b"preview", draft=True))
+        self.assertEqual([jobs.get(0)[0] for _ in range(3)], [b"\0", b"\1", b"\2"])
 
     def test_local_only(self):
         self.assertEqual(set(REQUIRED), set(FILES))

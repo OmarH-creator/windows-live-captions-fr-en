@@ -2,13 +2,13 @@
 
 Read English subtitles while French audio plays in Teams, Zoom or another Windows app. The movable panel stays above your meeting and works with headphones. It translates locally using faster-whisper. No account, API key or paid service is required for translation.
 
-**[▶ Watch the video call with sound](https://omarh-creator.github.io/windows-live-captions-fr-en/?v=call)** · [Download MP4](https://omarh-creator.github.io/windows-live-captions-fr-en/call.mp4)
+**[▶ Watch the video call with sound](https://omarh-creator.github.io/windows-live-captions-fr-en/?v=live)** · [Download MP4](https://omarh-creator.github.io/windows-live-captions-fr-en/live-call.mp4)
 
-[![Six participants in an online meeting with the Windows app translating French speech into English.](docs/call.jpg)](https://omarh-creator.github.io/windows-live-captions-fr-en/?v=call)
+[![Six participants in an online meeting with the Windows app translating French speech into English.](docs/live-call.jpg)](https://omarh-creator.github.io/windows-live-captions-fr-en/?v=live)
 
-The host explains how the breakout groups will work. The recording has no subtitles. We played the French audio through Windows at normal speed and captured the app’s live English panel. The first caption appeared **6.7 seconds** after playback began with Whisper Large-v3 already loaded on an RTX 3080 Ti laptop.
+The host explains how the breakout groups will work. The source has no subtitles. We played the French audio through Windows at normal speed and captured the app’s live English panel. A line ending in **…** is a draft that can change as the speaker continues.
 
-The app waits for a pause or up to six seconds of continuous speech before translating each chunk. The demo preserves the original timing and wording, including any translation errors.
+In this recording the first word appeared at **1.0 s**, a longer draft at **1.7 s** and the first completed caption at **6.2 s**. The [earlier version](https://omarh-creator.github.io/windows-live-captions-fr-en/call.mp4) first showed text at 6.7 s on the same clip. Both runs used Whisper Large-v3 on an RTX 3080 Ti laptop after loading the model. These are playback times for one example. Hardware, workload and speech affect the results.
 
 **The Whisper model is not in this repository.** Download it once or point the app at a local copy. Python packages and model files require internet for initial setup. The panel itself loads only local files.
 
@@ -50,7 +50,7 @@ $env:CAPTION_MODEL = 'D:\Models\large-v3'
 ## During a call
 
 1. Choose the **playback device** used by the meeting, such as your Bluetooth headphones. The first device is normally the Windows default. Leave the meeting audio playing.
-2. Press **Start**. Wait for **Listening** and check that the level meter moves during speech. The first caption appears after the translator has heard a phrase.
+2. Press **Start**. Wait for **Listening** and check that the level meter moves during speech. On CUDA, watch the last line update as the speaker talks.
 3. Drag the title bar or resize the window. **Pin** keeps it on top. **Compact** hides the source row. Use **Controls** to bring it back. **A−** and **A+** adjust the text size.
 4. Press **Stop** before changing sources. **Refresh** reloads outputs. **Clear** removes the visible history.
 
@@ -70,7 +70,8 @@ Launch the panel again or click **Refresh**. Select **App ·** followed by the m
 
 - **Silence or no text** — Check the meeting app’s own output selection. If you reconnect headphones, stop, refresh and select the new output. Try a device directly if process capture is silent.
 - **CUDA library error or low VRAM** — Try CPU mode below. For GPU acceleration, install a compatible NVIDIA driver, CUDA 12 cuBLAS and cuDNN 9 for CUDA 12. Make their DLLs available on PATH. See [faster-whisper GPU requirements](https://github.com/SYSTRAN/faster-whisper#gpu).
-- **Lag or incomplete sentences** — The app listens for pauses, splitting continuous speech at six seconds. It can skip queued speech if inference falls behind. CPU mode may be slow. Overlap, noise, names and jargon can cause missed or incorrect translations.
+- **Live drafts** — CUDA enables previews by default. During continuous speech the app checks for a draft every 0.8 seconds and revises the last line in place. A pause or a six-second limit triggers a full translation. Drafts use extra GPU time and can change meaning. The app skips stale drafts and backs off when decoding is slow.
+- **GPU load or slow CPU** — To show only completed phrases, set `$env:CAPTION_PREVIEWS = '0'` before launching. CPU mode defaults to completed phrases. Set `$env:CAPTION_PREVIEWS = '1'` to try drafts on CPU. The app can skip queued speech if decoding falls behind. Noise, names and overlapping speech can cause errors.
 - **Model incomplete** — Confirm the five filenames above and check CAPTION_MODEL. Remove that variable to use the default folder.
 
 ```powershell
