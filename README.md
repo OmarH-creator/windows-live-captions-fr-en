@@ -2,6 +2,10 @@
 
 Read English subtitles while French audio plays in Teams, Zoom or another Windows app. The movable panel stays above your meeting and works with headphones. It translates locally using faster-whisper. No account, API key or paid service is required for translation.
 
+![The panel translates a French greeting and announces the next meeting in English for tomorrow at 10 am.](docs/demo.gif)
+
+*Five-second silent demo. The panel translated a synthetic French audio sample fed directly into the app. The waveform and French transcript are added for context. Playback is sped up.*
+
 **The Whisper model is not in this repository.** Download it once or point the app at a local copy. Python packages and model files require internet for initial setup. The panel itself loads only local files.
 
 ## Quick start
