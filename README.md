@@ -2,13 +2,13 @@
 
 Read English subtitles while French audio plays in Teams, Zoom or another Windows app. The movable panel stays above your meeting and works with headphones. It translates locally using faster-whisper. No account, API key or paid service is required for translation.
 
-**[▶ Watch the staff meeting with sound](https://omarh-creator.github.io/windows-live-captions-fr-en/?v=meeting)** · [Download MP4](https://omarh-creator.github.io/windows-live-captions-fr-en/meeting.mp4)
+**[▶ Watch the video call with sound](https://omarh-creator.github.io/windows-live-captions-fr-en/?v=call)** · [Download MP4](https://omarh-creator.github.io/windows-live-captions-fr-en/call.mp4)
 
-[![A speaker at a Paris staff meeting with the Windows live caption panel over the video.](docs/meeting.jpg)](https://omarh-creator.github.io/windows-live-captions-fr-en/?v=meeting)
+[![Six participants in an online meeting with the Windows app translating French speech into English.](docs/call.jpg)](https://omarh-creator.github.io/windows-live-captions-fr-en/?v=call)
 
-The speaker is addressing a staff meeting in French. The original video has no subtitles. The app captured the audio from the Windows player and translated it live. We overlaid the recorded panel on the same continuous clip at normal speed, keeping every caption and its original timing.
+The host explains how the breakout groups will work. The recording has no subtitles. We played the French audio through Windows at normal speed and captured the app’s live English panel. The first caption appeared **6.7 seconds** after playback began with Whisper Large-v3 already loaded on an RTX 3080 Ti laptop.
 
-The first English text appeared **4.2 seconds** into playback with Whisper Large-v3 already loaded on an RTX 3080 Ti laptop. The app waits for a pause or a phrase boundary. Timing and accuracy vary with speech and hardware.
+The app waits for a pause or up to six seconds of continuous speech before translating each chunk. The demo preserves the original timing and wording, including any translation errors.
 
 **The Whisper model is not in this repository.** Download it once or point the app at a local copy. Python packages and model files require internet for initial setup. The panel itself loads only local files.
 
@@ -90,7 +90,9 @@ The Qt panel in `panel.py` displays output from `engine.py`. The engine processe
 
 ## License and credits
 
-The meeting video and preview adapt [Réunion de rentrée - Allocution de M. Peillon - Personnels d’encadrement de l’académie de Paris](https://commons.wikimedia.org/wiki/File:R%C3%A9union_de_rentr%C3%A9e_-_Allocution_de_M._Peillon_-_Personnels_d%27encadrement_de_l%27acad%C3%A9mie_de_Paris.webm) by Académie de Paris - Education - France under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). We selected a continuous excerpt, raised the audio level, overlaid the app panel and held the last frame so the final caption stays readable.
+The video call and preview use [Le Rôle Politique des Tiers-lieux - Café Virtuel 160322](https://videos.lescommuns.org/videos/watch/3046de15-5e82-476e-8fc1-0063615a863e) by A+ c’est mieux ! ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). We selected six synchronized webcam tiles from the original grid, raised the volume and added the recorded panel. The last frame stays on screen briefly for reading.
+
+The earlier staff meeting video and preview adapt [Réunion de rentrée - Allocution de M. Peillon - Personnels d’encadrement de l’académie de Paris](https://commons.wikimedia.org/wiki/File:R%C3%A9union_de_rentr%C3%A9e_-_Allocution_de_M._Peillon_-_Personnels_d%27encadrement_de_l%27acad%C3%A9mie_de_Paris.webm) by Académie de Paris - Education - France under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). We selected a continuous excerpt, raised the audio level, overlaid the app panel and held the last frame so the final caption stays readable.
 
 The earlier interview videos and previews adapt [Interview de Julien, doctorant. Projet Wikipédia en classe](https://commons.wikimedia.org/wiki/File:Interview_de_Julien,_doctorant._Projet_Wikip%C3%A9dia_en_classe.webm) by Vincent Pastorelli. The excerpts retain the original speech and French subtitles, with our English panel and timer added. The short version also includes two added pauses. The videos and previews are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
