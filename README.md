@@ -2,9 +2,11 @@
 
 Read English subtitles while French audio plays in Teams, Zoom or another Windows app. The movable panel stays above your meeting and works with headphones. It translates locally using faster-whisper. No account, API key or paid service is required for translation.
 
-![The panel translates a French greeting and announces the next meeting in English for tomorrow at 10 am.](docs/demo.gif)
+**[▶ Watch the 16-second demo with sound](https://omarh-creator.github.io/windows-live-captions-fr-en/)** · [Download MP4](https://raw.githubusercontent.com/OmarH-creator/windows-live-captions-fr-en/main/docs/demo.mp4)
 
-*Five-second silent demo. The panel translated a synthetic French audio sample fed directly into the app. The waveform and French transcript are added for context. Playback is sped up.*
+[![Play the video of Julien speaking French with English captions appearing below the interview.](docs/preview.jpg)](https://omarh-creator.github.io/windows-live-captions-fr-en/)
+
+The panel captured a French interview through Windows app audio. Playback runs at **1×**. The timer starts after the model loads. On this RTX 3080 Ti laptop, English captions appeared at **8.48 s**, **13.80 s** and **14.64 s**. The audio ends at 12.48 s. The captions are unedited, including the last fragment. Timing varies with the speaker’s pauses and your hardware.
 
 **The Whisper model is not in this repository.** Download it once or point the app at a local copy. Python packages and model files require internet for initial setup. The panel itself loads only local files.
 
@@ -85,6 +87,8 @@ The Qt panel in `panel.py` displays output from `engine.py`. The engine processe
 ```
 
 ## License and credits
+
+The demo video and preview adapt [Interview de Julien, doctorant. Projet Wikipédia en classe](https://commons.wikimedia.org/wiki/File:Interview_de_Julien,_doctorant._Projet_Wikip%C3%A9dia_en_classe.webm) by Vincent Pastorelli. The excerpt retains the original speech and French subtitles, with our English caption panel and timer added. The video and preview are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 The code in this repository is available under the [MIT License](LICENSE). You may use, modify and redistribute it, including commercially, with the license notice. Dependencies and separately downloaded model files retain their own licenses.
 
