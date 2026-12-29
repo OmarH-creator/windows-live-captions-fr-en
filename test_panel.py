@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from panel import Panel
 
@@ -49,3 +49,17 @@ class PanelTests(unittest.TestCase):
             p.view.toPlainText().splitlines(),
             [str(i) for i in range(1, 60)] + ["Final"],
         )
+
+    def test_api_needs_explicit_opt_in_even_with_key(self):
+        p = self.panel
+        self.assertEqual(p.backend.currentData(), "local")
+        p.backend.setCurrentIndex(p.backend.findData("api"))
+        self.assertIn("Untested", p.backend.currentText())
+        with (
+            patch.dict(os.environ, OPENAI_API_KEY="fake"),
+            patch.object(QMessageBox, "question", return_value=QMessageBox.No),
+            patch("panel.Reader") as reader,
+        ):
+            p.toggle()
+            reader.assert_not_called()
+            self.assertIsNone(p.worker)

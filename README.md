@@ -1,16 +1,16 @@
 # French → English live captions for Windows
 
-Read English subtitles while French audio plays in Teams, Zoom or another Windows app. The movable panel stays above your meeting and works with headphones. It translates locally using faster-whisper. No account, API key or paid service is required for translation.
+Read English subtitles while French audio plays in Teams, Zoom or another Windows app. The movable panel stays above your meeting and works with headphones. **Local** is the default and runs faster-whisper without an account or API fees. [OpenAI API mode](#optional-openai-api-untested) is optional and **untested** with the live service.
 
-**[▶ Watch the video call with sound](https://omarh-creator.github.io/windows-live-captions-fr-en/?v=live)** · [Download MP4](https://omarh-creator.github.io/windows-live-captions-fr-en/live-call.mp4)
+**[▶ Watch the video call with sound](https://omarh-creator.github.io/windows-live-captions-fr-en/?v=context)** · [Download MP4](https://omarh-creator.github.io/windows-live-captions-fr-en/context-call.mp4)
 
-[![Six participants in an online meeting with the Windows app translating French speech into English.](docs/live-call.jpg)](https://omarh-creator.github.io/windows-live-captions-fr-en/?v=live)
+[![Six participants in an online meeting with the Windows app translating French speech into English.](docs/context-call.jpg)](https://omarh-creator.github.io/windows-live-captions-fr-en/?v=context)
 
 The host explains how the breakout groups will work. The source has no subtitles. We played the French audio through Windows at normal speed and captured the app’s live English panel. A line ending in **…** is a draft that can change as the speaker continues.
 
-In this recording the first word appeared at **1.0 s**, a longer draft at **1.7 s** and the first completed caption at **6.2 s**. The [earlier version](https://omarh-creator.github.io/windows-live-captions-fr-en/call.mp4) first showed text at 6.7 s on the same clip. Both runs used Whisper Large-v3 on an RTX 3080 Ti laptop after loading the model. These are playback times for one example. Hardware, workload and speech affect the results.
+In this local recording, the first word appeared at **1.0 s**, a longer draft at **1.7 s** and the first completed caption at **9.1 s**. Waiting for a quiet gap kept “react as a group” together. The [previous release](https://omarh-creator.github.io/windows-live-captions-fr-en/live-call.mp4) finalized the first line at 6.2 s and split that phrase. Both runs used Whisper Large-v3 on an RTX 3080 Ti laptop after loading the model. Timing and accuracy vary with the audio and hardware.
 
-**The Whisper model is not in this repository.** Download it once or point the app at a local copy. Python packages and model files require internet for initial setup. The panel itself loads only local files.
+**The Whisper model is not in this repository.** Local mode needs a one-time download or an existing local copy. To run only in API mode, skip the `get_model.py` command below.
 
 ## Quick start
 
@@ -49,12 +49,23 @@ $env:CAPTION_MODEL = 'D:\Models\large-v3'
 
 ## During a call
 
-1. Choose the **playback device** used by the meeting, such as your Bluetooth headphones. The first device is normally the Windows default. Leave the meeting audio playing.
+1. Choose the **playback device** used by the meeting, such as your Bluetooth headphones. The first device is normally the Windows default. Leave the meeting audio playing and keep **Local** selected for offline translation.
 2. Press **Start**. Wait for **Listening** and check that the level meter moves during speech. On CUDA, watch the last line update as the speaker talks.
 3. Drag the title bar or resize the window. **Pin** keeps it on top. **Compact** hides the source row. Use **Controls** to bring it back. **A−** and **A+** adjust the text size.
 4. Press **Stop** before changing sources. **Refresh** reloads outputs. **Clear** removes the visible history.
 
-The app captures digital playback, including other sounds routed to that output. It does not open a microphone input or save recordings or transcripts. Audio and up to 60 caption blocks are held in memory. Window position and font size are saved locally. Anyone who can see your shared desktop may see captions.
+The app captures digital playback, including other sounds routed to that output. It does not open a microphone input or save recordings or transcripts. Local mode keeps audio on your computer. Up to 60 caption blocks are held in memory. Window position and font size are saved locally. Anyone who can see your shared desktop may see captions.
+
+## Optional OpenAI API (untested)
+
+**Untested with the live service.** Only simulated API sessions have been checked. Speed, accuracy, billing and account access have not been verified. This mode streams the selected audio to OpenAI and can incur API charges. Use it only with permission to share that audio. Select a single app where possible.
+
+1. If updating an older installation, rerun the `pip install -r requirements.txt` command from Quick start.
+2. Choose the playback source, select **API · Untested**, then press **Start**. Check the source in the confirmation dialog before agreeing.
+3. Enter your own OpenAI API key in the masked prompt. The panel does not save it. If you already set `OPENAI_API_KEY`, the app uses that value after confirmation. Keep keys out of code, screenshots and Git.
+4. Press **Stop** to end streaming. Select **Local** before starting again for offline captions. Each new launch defaults to Local.
+
+This option uses [OpenAI Realtime Translation](https://developers.openai.com/api/docs/guides/realtime-translation) with `gpt-realtime-translate` and English output. It bypasses local Whisper, displays the incoming translated text and discards output audio. A failed connection stops translation. Local mode never switches to the API automatically.
 
 ## Optional capture of a single app
 
@@ -70,7 +81,7 @@ Launch the panel again or click **Refresh**. Select **App ·** followed by the m
 
 - **Silence or no text** — Check the meeting app’s own output selection. If you reconnect headphones, stop, refresh and select the new output. Try a device directly if process capture is silent.
 - **CUDA library error or low VRAM** — Try CPU mode below. For GPU acceleration, install a compatible NVIDIA driver, CUDA 12 cuBLAS and cuDNN 9 for CUDA 12. Make their DLLs available on PATH. See [faster-whisper GPU requirements](https://github.com/SYSTRAN/faster-whisper#gpu).
-- **Live drafts** — CUDA enables previews by default. During continuous speech the app checks for a draft every 0.8 seconds and revises the last line in place. A pause or a six-second limit triggers a full translation. Drafts use extra GPU time and can change meaning. The app skips stale drafts and backs off when decoding is slow.
+- **Local drafts** — CUDA enables previews by default. During continuous speech the app checks for a draft every 0.8 seconds and revises the last line in place. It can hold back a new ending until the next pass. After six seconds the app also looks for brief quiet gaps and allows up to ten seconds of context before finalizing. With drafts off, the limit stays at six seconds. Drafts use extra GPU time and can change meaning. The app skips stale drafts and backs off when decoding is slow.
 - **GPU load or slow CPU** — To show only completed phrases, set `$env:CAPTION_PREVIEWS = '0'` before launching. CPU mode defaults to completed phrases. Set `$env:CAPTION_PREVIEWS = '1'` to try drafts on CPU. The app can skip queued speech if decoding falls behind. Noise, names and overlapping speech can cause errors.
 - **Model incomplete** — Confirm the five filenames above and check CAPTION_MODEL. Remove that variable to use the default folder.
 

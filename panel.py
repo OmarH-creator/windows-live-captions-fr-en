@@ -9,7 +9,9 @@ from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
+    QLineEdit,
     QMessageBox,
     QPlainTextEdit,
     QProgressBar,
@@ -90,6 +92,13 @@ class Panel(QWidget):
         self.refresh = button(
             top, "Refresh", self.list_apps, "Reload playback devices and apps"
         )
+        self.backend = QComboBox()
+        self.backend.addItem("Local", "local")
+        self.backend.addItem("API · Untested", "api")
+        self.backend.setToolTip(
+            "Local Whisper or OpenAI Realtime Translation (untested)"
+        )
+        top.addWidget(self.backend)
         self.start = button(top, "Start", self.toggle, "Start or stop live translation")
         self.start.setObjectName("start")
         self.list_apps()
@@ -163,19 +172,50 @@ class Panel(QWidget):
         if self.source.count() and self.source.currentIndex() < 0:
             self.source.setCurrentIndex(0)
 
+    def request_api_key(self):
+        answer = QMessageBox.question(
+            self,
+            "OpenAI API · Untested",
+            "Stream the selected playback audio to OpenAI for live translation?\n\n"
+            "This may incur API charges. A playback device can include sounds from "
+            "other apps. Only share audio you have permission to send.\n\n"
+            "Source — " + self.source.currentText(),
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if answer != QMessageBox.Yes:
+            return None
+        key = os.getenv("OPENAI_API_KEY", "").strip()
+        if not key:
+            key, ok = QInputDialog.getText(
+                self,
+                "OpenAI API · Untested",
+                "API key for this session (not saved)",
+                QLineEdit.Password,
+            )
+            if not ok:
+                return None
+        return key.strip()
+
     def toggle(self):
         if self.worker:
             self.state.setText("Stopping…")
             self.start.setEnabled(False)
             self.worker.stop()
             return
+        key = None
+        if self.backend.currentData() == "api":
+            key = self.request_api_key()
+            if not key:
+                return
         self.failed = False
         try:
-            self.worker = Reader(self.source.currentData())
+            self.worker = Reader(self.source.currentData(), api_key=key)
         except (RuntimeError, TypeError) as e:
             self.failure(str(e))
             return
         self.source.setEnabled(False)
+        self.backend.setEnabled(False)
         self.refresh.setEnabled(False)
         self.start.setText("Stop")
         self.clear_history()
@@ -215,12 +255,16 @@ class Panel(QWidget):
         self.view.ensureCursorVisible()
 
     def status(self, msg):
-        if msg.startswith("Loading"):
+        if msg.startswith(("Loading", "Connecting")):
             self.state.setText(msg)
         elif msg.startswith("Falling"):
             self.state.setText("Skipped a phrase")
         elif msg == "Listening" or msg.startswith("["):
-            self.state.setText("Listening  ·  Mic off")
+            self.state.setText(
+                "API · Untested · Mic off"
+                if self.backend.currentData() == "api"
+                else "Listening  ·  Mic off"
+            )
 
     def failure(self, msg):
         if self.has_draft:
@@ -238,7 +282,7 @@ class Panel(QWidget):
         self.meter.setValue(0)
         if not self.failed:
             self.state.setText("Ready  ·  Mic off")
-        for b in [self.source, self.refresh, self.start]:
+        for b in [self.source, self.refresh, self.start, self.backend]:
             b.setEnabled(True)
         if self.closing:
             self.close()

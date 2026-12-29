@@ -1,4 +1,4 @@
-"""Local speech translation. Audio never goes through the microphone."""
+"""Playback capture and French-to-English captions. Local by default."""
 
 import os
 import subprocess
@@ -56,7 +56,7 @@ def translate(model, pcm, *, draft=False):
         samples,
         task="translate",
         language="fr",
-        beam_size=1 if draft else 3,
+        beam_size=1 if draft else (5 if model.model.device == "cuda" else 3),
         temperature=0.0,
         without_timestamps=True,
         condition_on_previous_text=False,
@@ -64,11 +64,26 @@ def translate(model, pcm, *, draft=False):
     return " ".join(p.text.strip() for p in parts if p.text.strip())
 
 
+def preview_text(previous, current):
+    """Keep the first words fast, but wait for support for longer new endings."""
+    old, new = previous.split(), current.split()
+    shared = 0
+    for a, b in zip(old, new):
+        if a.rstrip(".,!?…").casefold() != b.rstrip(".,!?…").casefold():
+            break
+        shared += 1
+    if shared >= 4 and len(new) - shared >= 3:
+        return " ".join(new[:shared])
+    return current
+
+
 class Utterances:
     """Bridge short pauses and keep a little audio before the first voiced frame."""
 
-    def __init__(self, detector=None):
+    def __init__(self, detector=None, *, previews=False):
         self.detector = detector or webrtcvad.Vad(2)
+        self.limit = 500 if previews else 300
+        self.power = self.quiet = 0
         self.lead = deque(maxlen=10)
         self.audio = []
         self.silence = self.voiced = 0
@@ -84,13 +99,25 @@ class Utterances:
         self.audio.append(frame)
         self.voiced += int(speaking)
         self.silence = 0 if speaking else self.silence + 1
-        # Prefer a pause. With sustained speech, wait up to 6 seconds.
+        # WebRTC can classify a brief breath as speech. With drafts visible,
+        # allow extra context and take the next quiet gap instead of cutting
+        # a word at six seconds. Compare power relative to the current phrase.
+        if self.limit > 300:
+            samples = np.frombuffer(frame, "<i2").astype(np.float32)
+            power = float(np.mean(samples * samples))
+            self.power += (power - self.power) / min(len(self.audio), 100)
+            self.quiet = self.quiet + 1 if power < self.power * 0.01 else 0
         threshold = 10 if len(self.audio) >= 200 else 20
-        if self.silence >= threshold or len(self.audio) >= 300:
+        if (
+            self.silence >= threshold
+            or (len(self.audio) >= 300 and self.quiet >= 6)
+            or len(self.audio) >= self.limit
+        ):
             return self.flush()
 
     def flush(self):
         payload = b"".join(self.audio) if self.voiced >= 10 else None
+        self.power = self.quiet = 0
         self.audio.clear()
         self.voiced = self.silence = 0
         return payload
@@ -98,7 +125,12 @@ class Utterances:
     def preview(self):
         """Snapshot the growing phrase, leaving the full audio for the final pass."""
         n = len(self.audio)
-        if 40 <= n <= 240 and n % 40 == 0 and self.voiced >= 20 and not self.silence:
+        if (
+            40 <= n <= self.limit - 40
+            and n % 40 == 0
+            and self.voiced >= 20
+            and not self.silence
+        ):
             return b"".join(self.audio)
         return None
 
@@ -173,9 +205,10 @@ class Reader(QThread):
     error = Signal(str)
     status = Signal(str)
 
-    def __init__(self, source):
+    def __init__(self, source, *, api_key=None):
         super().__init__()
         self.source = source
+        self.api_key = api_key
         self.cancel = threading.Event()
         self.child = None
         self.failure = None
@@ -193,6 +226,7 @@ class Reader(QThread):
             [str(HELPER), str(pid), str(os.getpid())],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
+            env={k: v for k, v in os.environ.items() if k.upper() != "OPENAI_API_KEY"},
             creationflags=subprocess.CREATE_NO_WINDOW,
         ) as proc:
             self.child = proc
@@ -216,21 +250,25 @@ class Reader(QThread):
         if clip and self.jobs.put(clip):
             self.status.emit("Falling behind")
 
+    def frames(self):
+        kind, key = self.source
+        frames = (
+            device_frames(key, self.cancel)
+            if kind == "device"
+            else self.app_frames(key)
+        )
+        for n, packet in enumerate(frames):
+            if self.cancel.is_set():
+                break
+            if n % 5 == 0:
+                peak = np.max(np.abs(np.frombuffer(packet, "<i2").astype(np.int32)))
+                self.level.emit(min(100, int(peak / 80)))
+            yield packet
+
     def capture(self):
-        splitter = Utterances()
+        splitter = Utterances(previews=self.previews)
         try:
-            kind, key = self.source
-            frames = (
-                device_frames(key, self.cancel)
-                if kind == "device"
-                else self.app_frames(key)
-            )
-            for n, packet in enumerate(frames):
-                if self.cancel.is_set():
-                    break
-                if n % 5 == 0:
-                    peak = np.max(np.abs(np.frombuffer(packet, "<i2").astype(np.int32)))
-                    self.level.emit(min(100, int(peak / 80)))
+            for packet in self.frames():
                 clip = splitter.push(packet)
                 if clip:
                     self.enqueue(clip)
@@ -248,6 +286,20 @@ class Reader(QThread):
     def run(self):
         task = None
         try:
+            if self.api_key is not None:
+                from realtime_api import run_session
+
+                self.status.emit("Connecting to API…")
+                run_session(
+                    self.api_key,
+                    self.frames,
+                    self.cancel,
+                    self.stop,
+                    self.preview_ready.emit,
+                    self.text_ready.emit,
+                    self.status.emit,
+                )
+                return
             self.status.emit("Loading Whisper…")
             model = load_translator()
             if self.cancel.is_set():
@@ -267,6 +319,7 @@ class Reader(QThread):
             task.start()
             self.status.emit("Listening")
             resume_drafts = 0
+            previous = ""
             while not self.cancel.is_set():
                 capturing = task.is_alive()
                 clip, draft = self.jobs.get()
@@ -282,11 +335,13 @@ class Reader(QThread):
                     break
                 if draft:
                     if caption:
-                        self.preview_ready.emit(caption)
+                        self.preview_ready.emit(preview_text(previous, caption))
+                        previous = caption
                     # Give the final translation priority on a busy GPU.
                     if time.monotonic() - start >= 1:
                         resume_drafts = time.monotonic() + 4
                 else:
+                    previous = ""
                     # An empty result also clears a provisional caption.
                     self.text_ready.emit(caption)
                     self.status.emit("Listening")
@@ -295,6 +350,7 @@ class Reader(QThread):
         except Exception as exc:  # noqa: BLE001 - surface backend failures in the panel
             self.error.emit(str(exc) or type(exc).__name__)
         finally:
+            self.api_key = None
             self.stop()
             if task:
                 task.join(timeout=2)
