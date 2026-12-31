@@ -100,6 +100,14 @@ The Qt panel in `panel.py` displays output from `engine.py`. The engine processe
 .\.venv\Scripts\python.exe -m unittest -v
 ```
 
+### Keyboard check
+
+With a local model installed, try the panel without a mouse. The focus outline should follow Tab and Shift+Tab.
+
+1. Choose an audio source with the arrow keys. Tab past Refresh, keep the translation mode on Local and press Space on Start. Press Space again on Stop.
+2. Tab through the captions to A− and A+. Press Space on each to shrink and enlarge the text.
+3. Press Space on Compact. Tab should go straight to the captions, skipping the hidden row. Shift+Tab should return to Controls. Press Space to show the row and Tab back to the source selector.
+
 ## License and credits
 
 The video call and preview use [Le Rôle Politique des Tiers-lieux - Café Virtuel 160322](https://videos.lescommuns.org/videos/watch/3046de15-5e82-476e-8fc1-0063615a863e) by A+ c’est mieux ! ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). We selected six synchronized webcam tiles from the original grid, raised the volume and added the recorded panel. The last frame stays on screen briefly for reading.

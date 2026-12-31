@@ -67,7 +67,10 @@ class Panel(QWidget):
         QPushButton#start{background:#7ce9d1;color:#0e2824;font-weight:700;border:none;padding:8px 19px;}
         QPushButton#start:hover{background:#a8f7e5;}
         QPushButton:disabled,QComboBox:disabled{color:#8697ab;}
-        QPlainTextEdit{border:0;background:#101720;color:#f4f8ff;selection-background-color:#245c63;}
+        QPlainTextEdit{border:2px solid transparent;background:#101720;color:#f4f8ff;selection-background-color:#245c63;}
+        QPushButton:focus,QComboBox:focus{border:2px solid #f4f8ff;padding:5px 9px;}
+        QPushButton#start:focus{border:2px solid #f4f8ff;background:#245c63;color:#f4f8ff;padding:6px 17px;}
+        QPlainTextEdit:focus{border-color:#f4f8ff;}
         QProgressBar{border:none;border-radius:3px;background:#334252;}
         QProgressBar::chunk{background:#7ce9d1;border-radius:3px;}
         QScrollBar:vertical{background:#101720;width:7px;margin:0;} QScrollBar::handle:vertical{background:#405367;border-radius:3px;min-height:20px;} QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0px;} QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:none;} QLabel#status{color:#9fbbce;}
@@ -76,8 +79,12 @@ class Panel(QWidget):
         box.setContentsMargins(14, 10, 12, 8)
         top = QHBoxLayout()
         box.addLayout(top)
-        top.addWidget(QLabel("Audio"))
+        audio = QLabel("Audio")
+        top.addWidget(audio)
         self.source = QComboBox()
+        audio.setBuddy(self.source)
+        self.source.setAccessibleName("Audio source")
+        self.source.setToolTip("Choose the playback device or app to caption")
         self.source.setMinimumWidth(100)
         self.source.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         top.addWidget(self.source, 1)
@@ -93,16 +100,19 @@ class Panel(QWidget):
             top, "Refresh", self.list_apps, "Reload playback devices and apps"
         )
         self.backend = QComboBox()
+        self.backend.setAccessibleName("Translation mode")
         self.backend.addItem("Local", "local")
         self.backend.addItem("API · Untested", "api")
         self.backend.setToolTip(
-            "Local Whisper or OpenAI Realtime Translation (untested)"
+            "Translation mode. Local Whisper or OpenAI Realtime Translation (untested)"
         )
         top.addWidget(self.backend)
         self.start = button(top, "Start", self.toggle, "Start or stop live translation")
         self.start.setObjectName("start")
         self.list_apps()
         self.view = QPlainTextEdit()
+        self.view.setAccessibleName("English captions")
+        self.view.setTabChangesFocus(True)
         self.has_draft = False
         self.view.setReadOnly(True)
         self.view.setMaximumBlockCount(60)
@@ -112,6 +122,7 @@ class Panel(QWidget):
         foot = QHBoxLayout()
         box.addLayout(foot)
         self.meter = QProgressBar()
+        self.meter.setAccessibleName("Audio level")
         self.meter.setFixedSize(52, 6)
         self.meter.setTextVisible(False)
         self.meter.setValue(0)
@@ -119,8 +130,10 @@ class Panel(QWidget):
         self.state = QLabel("Ready  ·  Mic off")
         self.state.setObjectName("status")
         foot.addWidget(self.state, 1)
-        button(foot, "A−", lambda: self.resize_text(-2), "Smaller captions")
-        button(foot, "A+", lambda: self.resize_text(2), "Larger captions")
+        smaller = button(foot, "A−", lambda: self.resize_text(-2), "Smaller captions")
+        smaller.setAccessibleName(smaller.toolTip())
+        larger = button(foot, "A+", lambda: self.resize_text(2), "Larger captions")
+        larger.setAccessibleName(larger.toolTip())
         button(foot, "Clear", self.clear_history, "Clear caption history")
         self.pin = button(foot, "Pin", self.pinned, "Keep above other windows")
         self.pin.setCheckable(True)
@@ -135,6 +148,7 @@ class Panel(QWidget):
         for i in range(self.top.count()):
             self.top.itemAt(i).widget().setVisible(not on)
         self.compact.setText("Controls" if on else "Compact")
+        self.compact.setToolTip("Show source controls" if on else "Hide source controls")
         self.setMinimumHeight(124 if on else 196)
         if on:
             self.oldheight = self.height()
